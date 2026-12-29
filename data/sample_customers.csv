@@ -1,0 +1,7 @@
+name,email,phone,company
+Alice Smith,alice@example.com,9876543210,Acme
+Bob Jones,bob@example.com,9876543211,Globex
+Charlie Brown,invalid-email,9876543212,Initech
+David Miller,david@example.com,9876543213,Acme
+Alice Duplicate,alice@example.com,9876543214,Acme
+,missingname@example.com,9876543215,Globex

@@ -1,0 +1,7 @@
+name,email,phone,company
+Alice,alice_quality@example.com,9876543210,Acme
+Bob,invalid-email,9876543211,Acme
+Charlie,charlie_quality@example.com,9876543212,Acme
+,missing_quality@example.com,9876543213,Acme
+David,alice_quality@example.com,9876543214,Acme
+Eva,eva_quality@example.com,9876543215,Acme

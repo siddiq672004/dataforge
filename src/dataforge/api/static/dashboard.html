@@ -1,0 +1,326 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DataForge Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+            margin: 0;
+            padding: 24px;
+        }
+
+        main {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        h1 {
+            margin: 0;
+        }
+
+        .subtitle {
+            color: #64748b;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+        }
+
+        .label {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .value {
+            font-size: 28px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .completed {
+            color: #15803d;
+        }
+
+        .failed {
+            color: #dc2626;
+        }
+
+        .running {
+            color: #2563eb;
+        }
+
+        .skipped {
+            color: #64748b;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 10px 18px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            overflow-wrap: anywhere;
+        }
+
+        th {
+            background: #f8fafc;
+        }
+
+        #message {
+            color: #64748b;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+
+<body>
+<main>
+    <header>
+        <div>
+            <h1>DataForge</h1>
+            <p class="subtitle">ETL Monitoring Dashboard</p>
+        </div>
+
+        <button id="refresh-button">Refresh</button>
+    </header>
+
+    <p id="message" role="status">Loading dashboard...</p>
+
+    <section class="metrics">
+        <div class="card">
+            <div class="label">Total Jobs</div>
+            <div class="value" id="total-jobs">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Total Records</div>
+            <div class="value" id="total-records">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Processed Records</div>
+            <div class="value completed" id="processed-records">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Rejected Records</div>
+            <div class="value failed" id="rejected-records">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Rejection Rate</div>
+            <div class="value" id="rejection-rate">—</div>
+        </div>
+    </section>
+
+    <h2>Job Status</h2>
+
+    <section class="metrics">
+        <div class="card">
+            <div class="label">Completed</div>
+            <div class="value completed" id="completed-jobs">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Running</div>
+            <div class="value running" id="running-jobs">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Failed</div>
+            <div class="value failed" id="failed-jobs">—</div>
+        </div>
+
+        <div class="card">
+            <div class="label">Skipped</div>
+            <div class="value skipped" id="skipped-jobs">—</div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Recent ETL Jobs</h2>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Source File</th>
+                        <th>Status</th>
+                        <th>Processed</th>
+                        <th>Rejected</th>
+                        <th>Duration</th>
+                    </tr>
+                </thead>
+
+                <tbody id="jobs-table"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script>
+    const refreshButton = document.getElementById("refresh-button");
+    const message = document.getElementById("message");
+
+    function setText(id, value) {
+        document.getElementById(id).textContent = value;
+    }
+
+    function formatNumber(value) {
+        return Number(value).toLocaleString();
+    }
+
+    async function fetchJSON(url) {
+        const response = await fetch(url, { cache: "no-store" });
+
+        if (!response.ok) {
+            throw new Error(`Request failed: HTTP ${response.status}`);
+        }
+
+        return await response.json();
+    }
+
+    function renderSummary(summary) {
+        setText("total-jobs", formatNumber(summary.total_jobs));
+        setText("total-records", formatNumber(summary.total_records));
+        setText("processed-records", formatNumber(summary.processed_records));
+        setText("rejected-records", formatNumber(summary.rejected_records));
+
+        setText(
+            "rejection-rate",
+            Number(summary.rejection_rate).toFixed(2) + "%"
+        );
+
+        for (const status of ["completed", "running", "failed", "skipped"]) {
+            setText(
+                `${status}-jobs`,
+                formatNumber(summary.status_counts[status] ?? 0)
+            );
+        }
+    }
+
+    function renderJobs(jobs) {
+        const table = document.getElementById("jobs-table");
+
+        table.replaceChildren();
+
+        if (jobs.length === 0) {
+            const row = table.insertRow();
+            const cell = row.insertCell();
+
+            cell.colSpan = 6;
+            cell.textContent = "No ETL jobs found.";
+
+            return;
+        }
+
+        for (const job of jobs) {
+            const row = table.insertRow();
+
+            const values = [
+                job.job_id,
+                job.source_file,
+                job.status,
+                formatNumber(job.processed_records),
+                formatNumber(job.rejected_records),
+                job.duration_seconds == null
+                  ? "Unknown"
+                  : Number(job.duration_seconds).toFixed(3) + "s"
+            ];
+
+            values.forEach((value, index) => {
+                const cell = row.insertCell();
+
+                cell.textContent = value;
+
+                if (
+                    index === 2 &&
+                    ["completed", "running", "failed", "skipped"].includes(value)
+                ) {
+                    cell.classList.add(value);
+                }
+            });
+        }
+    }
+
+    async function loadDashboard() {
+        refreshButton.disabled = true;
+        message.textContent = "Loading dashboard...";
+
+        try {
+            const [summary, jobs] = await Promise.all([
+                fetchJSON("/dashboard/summary"),
+                fetchJSON("/jobs?limit=10&offset=0")
+            ]);
+
+            renderSummary(summary);
+            renderJobs(jobs);
+
+            message.textContent =
+                "Last updated: " + new Date().toLocaleString();
+
+        } catch (error) {
+            message.textContent =
+                "Unable to refresh dashboard. Displayed data may be stale. " +
+                error.message;
+
+        } finally {
+            refreshButton.disabled = false;
+        }
+    }
+
+    refreshButton.addEventListener("click", loadDashboard);
+
+    loadDashboard();
+</script>
+</body>
+</html>

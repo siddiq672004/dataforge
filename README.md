@@ -2,21 +2,21 @@
 
 **DataForge** is a Python-based batch ETL (Extract, Transform, Load) system that imports customer data from CSV files into PostgreSQL.
 
-It processes records in configurable batches, validates and normalizes customer information, detects duplicate records, and tracks rejected data. It also provides REST API endpoints, a command-line interface, and a monitoring dashboard for managing and inspecting import jobs.
+It processes records in configurable batches, validates and normalizes customer information, prevents duplicate customer email addresses from being inserted, and tracks rejected data. It also provides REST API endpoints, a command-line interface, and a monitoring dashboard for managing and inspecting import jobs.
 
 ## Key Features
 
-- **Batch CSV ingestion:** Processes large CSV files in configurable batches.
-- **Data validation:** Validates customer names, email addresses, phone numbers, and company information.
-- **Data normalization:** Standardizes customer data before storage.
-- **Duplicate detection:** Prevents duplicate customer emails from being inserted.
-- **Data quality reporting:** Tracks rejected records and rejection reasons.
-- **Incremental imports:** Uses SHA-256 file checksums to identify previously imported files.
-- **Failure recovery:** Supports retrying failed import jobs.
-- **REST API:** Provides endpoints for uploads, job status, reporting, and rejected-record exports.
-- **CLI:** Supports running and inspecting ETL jobs from the terminal.
-- **Monitoring dashboard:** Displays job statistics and recent import activity.
-- **Benchmarking:** Measures ingestion throughput and Python memory allocation.
+- **Batch CSV ingestion:** Processes customer CSV files in configurable batches to control memory usage.
+- **Data validation:** Validates required customer fields, formats, and configurable length constraints.
+- **Data normalization:** Standardizes customer names, email addresses, phone numbers, and company fields before storage.
+- **Duplicate prevention:** Uses PostgreSQL uniqueness constraints and conflict handling to prevent duplicate customer email addresses.
+- **Data quality reporting:** Tracks rejected records, row numbers, and validation failure reasons.
+- **Incremental imports:** Uses SHA-256 file checksums to skip files that have already been imported successfully.
+- **Failure recovery:** Supports retrying failed imports through new jobs linked to their original jobs.
+- **REST API:** Provides CSV uploads, job management, retry operations, data quality reports, and rejected-record exports.
+- **CLI:** Supports importing CSV files and inspecting job status from the terminal.
+- **Monitoring dashboard:** Displays aggregate job statistics and recent import activity.
+- **Performance benchmarking:** Measures CSV ingestion throughput and peak Python memory allocations across different dataset sizes.
 
 ## Technology Stack
 
@@ -114,6 +114,30 @@ docker compose up -d
 ```bash
 uv run alembic upgrade head
 ```
+
+### Create Test and Benchmark Databases
+
+DataForge uses separate PostgreSQL databases for development, automated tests, and performance benchmarks.
+
+Create the test and benchmark databases:
+
+```bash
+docker compose exec dataforge-db psql -U postgres -d postgres -c "CREATE DATABASE dataforge_test_db;"
+docker compose exec dataforge-db psql -U postgres -d postgres -c "CREATE DATABASE dataforge_benchmark_db;"
+```
+
+Run these commands only once. If either database already exists, skip its creation command.
+
+The test database schema is created automatically when the test suite runs.
+
+Apply migrations to the benchmark database:
+
+```bash
+DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5433/dataforge_benchmark_db" \
+uv run alembic upgrade head
+```
+
+**Important:** The benchmark script requires `dataforge_benchmark_db` and clears its benchmark tables between runs. Never point it at your development or test database.
 
 ### Running Data Imports
 
@@ -244,5 +268,9 @@ You can change the record count and batch size using environment variables.
 - CSV generation and database reset happen outside the timed measurement.
 - PostgreSQL server memory and total process memory are not measured.
 - Results are individual runs and may vary with hardware and database conditions.
+
+### Benchmark Limitations
+
+- Dashboard totals represent import-job attempts, including retries, rather than unique source files or unique customers.
 
 **Safety:** The benchmark truncates the `etl_jobs`, `customers`, and `rejected_records` tables in the configured database. Never run it against your development or test database.

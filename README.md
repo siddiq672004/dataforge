@@ -85,7 +85,7 @@ DataForge follows a modular architecture that separates API handling, CSV ingest
 ### 1. Clone the Repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/siddiq672004/dataforge.git
 cd dataforge
 ```
 

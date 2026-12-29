@@ -1,8 +1,8 @@
 import os
 
-# Set this before importing DataForge's database modules.
-os.environ["DATABASE_URL"] = (
-    "postgresql+psycopg://postgres:postgres@localhost:5433/dataforge_test_db"
+os.environ.setdefault(
+    "DATABASE_URL",
+    "postgresql+psycopg://postgres:postgres@localhost:5433/dataforge_test_db",
 )
 
 import pytest_asyncio
